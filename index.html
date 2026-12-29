@@ -187,6 +187,11 @@ p.small{font-size:clamp(13.5px,3.6vw,15.5px);color:var(--cream-dim);max-width:52
 .act.primary{grid-column:1/-1;border-color:rgba(201,162,39,.62);background:linear-gradient(180deg,rgba(201,162,39,.18),rgba(201,162,39,.05));color:var(--gold-l)}
 .act.primary::after{content:"";position:absolute;inset:0;transform:translateX(-130%);
   background:linear-gradient(105deg,transparent 35%,rgba(255,246,214,.28) 50%,transparent 65%);animation:sweep 4.6s ease-in-out infinite}
+.sound-toggle{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:70;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;border:1px solid rgba(201,162,39,.48);border-radius:999px;background:rgba(12,12,17,.96);color:var(--gold-l);box-shadow:0 8px 24px -10px #000;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .3s,transform .3s;font-size:12px;letter-spacing:.02em;white-space:nowrap}
+.sound-toggle[hidden]{display:none!important}
+.sound-toggle svg{width:20px;height:20px;flex:none}
+.sound-toggle:disabled{opacity:.48!important;cursor:not-allowed}
+body.opened .sound-toggle:not([hidden]){opacity:.94;transform:none;pointer-events:auto}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 26px);transform:translate(-50%,18px);
   background:rgba(12,12,17,.96);border:1px solid rgba(201,162,39,.45);color:var(--gold-l);padding:12px 20px;border-radius:3px;
   font-size:14px;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;z-index:70;box-shadow:0 18px 50px -18px #000}
@@ -326,6 +331,7 @@ section + section::before{content:"";position:absolute;top:0;left:50%;transform:
   </div>
 </div>
 
+<audio id="inviteAudio" preload="none" src="preview-quran/fath-maher.mp3" aria-label="تلاوة سورة الفتح"></audio>
 <canvas id="dust" aria-hidden="true"></canvas>
 <div class="vignette" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
@@ -335,7 +341,7 @@ section + section::before{content:"";position:absolute;top:0;left:50%;transform:
     <div class="wrap">
       <p class="eyebrow rv" dir="ltr">Grand Opening</p>
       <h1 class="wordmark rv d1" dir="ltr"><span class="wordmark-shine">AL BUKHARI</span></h1>
-      <p class="hero-ar rv d2">البخاري جروب</p>
+      <p class="hero-ar rv d2">فريدة البخاري</p>
       <p class="hero-sub rv d2" dir="ltr">Real Estate</p>
       <div class="hero-line orn rv d3"><i></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6z"/></svg><i></i></div>
       <p class="hero-sub rv d3" dir="ltr" style="letter-spacing:.3em;color:var(--cream-dim);margin-top:26px">A NEW BEGINNING STARTS HERE.</p>
@@ -439,6 +445,11 @@ section + section::before{content:"";position:absolute;top:0;left:50%;transform:
   <div class="ftag rv d2" dir="ltr">Building Trust. Creating Opportunities.</div>
   <div class="fine rv d3" dir="ltr">GRAND OPENING · 01.01.2027</div>
 </footer>
+
+<button class="sound-toggle" id="soundToggle" type="button" hidden aria-label="تشغيل الصوت" title="تشغيل الصوت" aria-pressed="false">
+  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><g id="soundWaves" style="display:none"><path d="M16 9.5a4 4 0 010 5" stroke-linecap="round"/><path d="M18.5 7a7.5 7.5 0 010 10" stroke-linecap="round"/></g><path id="soundSlash" d="M15.5 8.5l5 7m0-7l-5 7" stroke-linecap="round"/></svg>
+  <span id="soundLabel">تشغيل الصوت</span>
+</button>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -554,6 +565,56 @@ section + section::before{content:"";position:absolute;top:0;left:50%;transform:
     if (document.hidden) stopDust(); else if (document.body.classList.contains("opened")) startDust();
   });
 
+  /* ---------- audio ---------- */
+  var inviteAudio = document.getElementById("inviteAudio");
+  var soundToggle = document.getElementById("soundToggle");
+  var soundLabel = document.getElementById("soundLabel");
+  var soundWaves = document.getElementById("soundWaves");
+  var soundSlash = document.getElementById("soundSlash");
+  var audioFailed = false;
+  function hasInviteAudio(){
+    return !!(inviteAudio && (inviteAudio.getAttribute("src") || inviteAudio.querySelector("source[src]")));
+  }
+  function syncSoundToggle(){
+    if (!soundToggle) return;
+    var ready = hasInviteAudio();
+    var playing = !!(ready && !audioFailed && !inviteAudio.paused && !inviteAudio.ended && !inviteAudio.muted);
+    var label = !ready ? "الصوت غير متاح" : (audioFailed ? "تعذر تشغيل الصوت" : (playing ? "كتم الصوت" : "تشغيل الصوت"));
+    soundToggle.disabled = !ready || audioFailed;
+    soundToggle.setAttribute("aria-label", label);
+    soundToggle.setAttribute("aria-pressed", playing ? "true" : "false");
+    soundToggle.title = label;
+    if (soundLabel) soundLabel.textContent = label;
+    if (soundWaves) soundWaves.style.display = playing ? "inline" : "none";
+    if (soundSlash) soundSlash.style.display = playing ? "none" : "inline";
+  }
+  function softenEnding(){
+    if (!inviteAudio || !Number.isFinite(inviteAudio.duration) || inviteAudio.duration <= 0) return;
+    var remaining = inviteAudio.duration - inviteAudio.currentTime;
+    inviteAudio.volume = remaining < 4 ? Math.max(0, remaining / 4) : 1;
+  }
+  if (inviteAudio) {
+    inviteAudio.addEventListener("play", syncSoundToggle);
+    inviteAudio.addEventListener("pause", syncSoundToggle);
+    inviteAudio.addEventListener("ended", syncSoundToggle);
+    inviteAudio.addEventListener("volumechange", syncSoundToggle);
+    inviteAudio.addEventListener("timeupdate", softenEnding);
+    inviteAudio.addEventListener("error", function(){ audioFailed = true; syncSoundToggle(); });
+  }
+  if (soundToggle) soundToggle.addEventListener("click", function(){
+    if (!hasInviteAudio() || audioFailed) return;
+    if (inviteAudio.paused || inviteAudio.ended) {
+      if (inviteAudio.ended) { inviteAudio.currentTime = 0; inviteAudio.volume = 1; }
+      inviteAudio.muted = false;
+      var manualPlay = inviteAudio.play();
+      if (manualPlay && manualPlay.catch) manualPlay.catch(function(){ syncSoundToggle(); });
+    } else {
+      inviteAudio.muted = !inviteAudio.muted;
+    }
+    syncSoundToggle();
+  });
+  syncSoundToggle();
+
   /* ---------- gate ---------- */
   var gate = document.getElementById("gate"), openBtn = document.getElementById("openBtn");
   var opened = false;
@@ -562,6 +623,15 @@ section + section::before{content:"";position:absolute;top:0;left:50%;transform:
     opened = true;
     document.body.classList.add("opened");
     document.body.classList.remove("locked");
+    if (soundToggle) soundToggle.hidden = false;
+    if (hasInviteAudio()) {
+      audioFailed = false;
+      inviteAudio.muted = false;
+      inviteAudio.volume = 1;
+      var openingPlay = inviteAudio.play();
+      if (openingPlay && openingPlay.catch) openingPlay.catch(function(){ syncSoundToggle(); });
+    }
+    syncSoundToggle();
     startDust();
     observeReveals();
     setTimeout(function(){
